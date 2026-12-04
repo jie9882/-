@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="进位制转换课堂演示页面，通过除基取余、逆序排列，理解十进制整数到二进制、八进制的转换。">
+  <title>进位制转换步骤演示器</title>
+  <style>
+    /* 基础样式与设计变量：无需下载字体或其他外部资源。 */
+    :root {
+      --page: #f5f7fa;
+      --surface: #ffffff;
+      --text: #2e3e52;
+      --muted: #64748b;
+      --border: #e5eaf0;
+      --blue: #466dba;
+      --blue-hover: #3d60a6;
+      --blue-light: #edf3fd;
+      --green: #357564;
+      --green-light: #edf7f3;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--text);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button, input, select { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 3px solid #86a7df; outline-offset: 4px; }
+    [hidden] { display: none !important; }
+    h1, h2, h3, p { margin: 0; }
+    .page-shell { width: min(1180px, calc(100% - 64px)); margin: 0 auto; }
+
+    /* 标题区：品牌标记、页面标题与学习路径。 */
+    .site-header { padding: 28px 0 0; }
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 600; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border: 1px solid #d5e0f3;
+      border-radius: 10px;
+      background: var(--blue-light);
+      color: var(--blue);
+      font: 600 14px Consolas, monospace;
+    }
+    /* 标题区与下方双栏共享 page-shell 宽度，内容整体居中对齐。 */
+    .hero { padding: 37px 0 29px; text-align: center; }
+    h1 { margin-top: 9px; font-size: clamp(25px, 3.4vw, 36px); letter-spacing: 1px; font-weight: 650; line-height: 1.4; }
+    .hero-description { margin-top: 10px; color: var(--muted); font-size: 15px; }
+    .learning-path { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 11px; margin-top: 21px; color: var(--muted); font-size: 12px; }
+    .path-item { display: inline-flex; align-items: center; gap: 7px; }
+    .path-number { display: grid; place-items: center; width: 20px; height: 20px; background: #e7edf5; border-radius: 50%; color: #536c90; font-size: 11px; }
+    .path-arrow { color: #8a9aaf; }
+
+    /* 卡片公共结构：各区域保持一致的标题、间距与边框。 */
+    .workspace-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); align-items: stretch; gap: 24px; }
+    .column-stack { display: grid; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; gap: 12px; min-width: 0; }
+    .column-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 28px; padding: 0 2px; }
+    .step-column-heading { justify-content: center; text-align: center; }
+    .panel { min-width: 0; padding: 25px 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: 0 3px 12px #243d6010; }
+    h2 { font-size: 17px; font-weight: 600; }
+    h3 { font-size: 14px; font-weight: 600; }
+    .section-caption { color: var(--muted); font-size: 12px; }
+    .status-badge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 20px; background: #f1f5f9; color: #627186; font-size: 12px; white-space: nowrap; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #8c9db4; }
+
+    /* 左侧控制台：固定合理宽度，表单纵向排列，按钮分两行。 */
+    .control-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .form-field { min-width: 0; }
+    .form-field label { display: block; margin-bottom: 9px; font-size: 13px; font-weight: 500; }
+    .field-note { margin-left: 5px; color: var(--muted); font-size: 11px; font-weight: 400; }
+    .input-wrapper { position: relative; }
+    input, select { width: 100%; height: 46px; border: 1px solid #dbe2eb; border-radius: 9px; background: #fcfdff; color: var(--text); padding: 0 14px; }
+    input { padding-right: 47px; font-variant-numeric: tabular-nums; }
+    input::placeholder { color: #758398; }
+    .input-suffix { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 12px; pointer-events: none; }
+    input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+    input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+    select { cursor: pointer; }
+    .button-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .button-reset { grid-column: 1 / -1; }
+    .button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 46px; padding: 0 16px; border: 1px solid var(--border); border-radius: 9px; background: #fff; color: #4a5d75; font-weight: 500; white-space: nowrap; transition: background-color .18s, border-color .18s; }
+    .button:hover { background: #f3f6fa; border-color: #cbd6e5; }
+    .button-primary { border-color: var(--blue); background: var(--blue); color: #fff; }
+    .button-primary:hover { border-color: var(--blue-hover); background: var(--blue-hover); }
+    .button-play { background: var(--blue-light); border-color: #e0e9fa; color: #4266a6; }
+    .button-play:hover { background: #e1ebfb; border-color: #cbdaf4; }
+    .button-icon { font-size: 16px; line-height: 1; }
+    .play-icon { font-size: 11px; }
+    /* 左侧结果直出：原数、目标进制、结果与结论各保留独立容器。 */
+    .direct-result-panel { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); }
+    .subsection-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .phase-heading { margin-bottom: 15px; }
+    .phase-title { display: flex; align-items: center; gap: 9px; }
+    .phase-number { color: var(--blue); font: 500 12px Consolas, monospace; }
+    .direct-result-box { padding: 17px; border: 1px solid #e0e8f4; border-radius: 12px; background: #f8fafd; }
+    .result-summary { display: grid; gap: 10px; margin: 0; }
+    .summary-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .summary-row dt { flex-shrink: 0; color: var(--muted); font-size: 12px; }
+    .summary-row dd { min-width: 0; margin: 0; overflow-wrap: anywhere; text-align: right; font-variant-numeric: tabular-nums; }
+    .direct-result-value { margin-top: 15px; padding-top: 14px; border-top: 1px solid #e0e8f4; }
+    .result-label { color: var(--muted); font-size: 12px; }
+    .direct-result-output { display: block; margin-top: 5px; overflow-wrap: anywhere; color: var(--blue); font: 600 30px/1.5 Consolas, monospace; }
+    .result-conclusion { margin-top: 12px; color: var(--muted); font-size: 12px; }
+
+    /* 右侧步骤展示：使用相同网格，确保逐行算式与余数对齐。 */
+    .step-table { overflow-x: auto; }
+    .step-table-header, .step-item { display: grid; grid-template-columns: 52px minmax(230px, 1fr) 56px; align-items: center; gap: 12px; min-width: 414px; padding: 13px 16px; }
+    .step-table-header { border: 1px solid var(--border); border-radius: 10px; background: #f7f9fc; color: var(--muted); font-size: 12px; }
+    .step-table-header > :last-child { text-align: center; }
+    .step-list { list-style: none; margin: 0; padding: 0; font-variant-numeric: tabular-nums; }
+    .step-item { border-bottom: 1px solid var(--border); }
+    .step-index { color: var(--muted); font-size: 12px; }
+    .step-equation { display: grid; grid-template-columns: minmax(3ch, 1fr) 18px minmax(2ch, .5fr) 18px minmax(3ch, 1fr) 20px; align-items: center; gap: 6px; width: min(100%, 360px); text-align: center; font: 20px/1.5 Consolas, "Microsoft YaHei", monospace; }
+    .equation-word { color: var(--muted); font-size: 12px; }
+    .step-remainder { justify-self: center; min-width: 35px; padding: 3px 9px; border-radius: 7px; background: var(--green-light); color: var(--green); text-align: center; font: 600 19px/1.6 Consolas, monospace; }
+    .step-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 250px; padding: 24px 12px; text-align: center; }
+    .empty-icon { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 11px; border-radius: 13px; background: #f0f4fa; color: #7188a8; font: 22px Consolas, monospace; }
+    .empty-title { color: #4b5e76; font-size: 14px; font-weight: 500; }
+    .empty-description { margin-top: 5px; color: var(--muted); font-size: 12px; }
+    .step-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 15px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+    .remainder-legend { display: inline-flex; align-items: center; gap: 7px; }
+    .legend-swatch { width: 9px; height: 9px; border-radius: 3px; background: #c0dfd3; }
+
+    /* 右侧底部余数逆序区：余数序列、最终结果与动画覆盖层。 */
+    .reversal-section { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--border); }
+    .remainder-sequence { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; width: 100%; margin-bottom: 14px; }
+    /* 数字槽仅为等待态装饰，实际内容由余数逆序函数填充。 */
+    .result-box { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 158px; padding: 25px; border: 1px dashed #d4dfed; border-radius: 12px; background: #f8fafd; text-align: center; }
+    .result-placeholder { display: flex; flex-direction: column; align-items: center; gap: 13px; }
+    .digit-placeholders { display: flex; gap: 9px; }
+    .digit-slot { display: grid; place-items: center; width: 35px; height: 42px; border: 1px solid #e0e7f1; border-radius: 7px; background: #fff; color: #a2b3c9; font: 20px Consolas, monospace; }
+    .result-placeholder p { color: var(--muted); font-size: 12px; }
+    .result-content { max-width: 100%; overflow-wrap: anywhere; color: var(--blue); font: 600 clamp(26px, 4vw, 38px)/1.5 Consolas, monospace; }
+    .result-content sub { font-size: .45em; }
+    .result-animation-layer { position: absolute; inset: 0; pointer-events: none; }
+
+    /* 小屏按文档顺序上下堆叠：控制台在前，步骤演示在后。 */
+    @media (max-width: 900px) {
+      .workspace-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+      .control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .button-group { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .button-reset { grid-column: auto; }
+    }
+    @media (max-width: 600px) {
+      .page-shell { width: calc(100% - 32px); }
+      .site-header { padding-top: 20px; }
+      .hero { padding: 28px 0 24px; }
+      .hero-description { font-size: 13px; }
+      .panel { padding: 20px 16px; border-radius: 14px; }
+      h2 { font-size: 16px; }
+      .section-caption { font-size: 11px; }
+      .control-grid { grid-template-columns: minmax(0, 1fr); }
+      .button-group { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+      .button-reset { grid-column: 1 / -1; }
+      .button { padding: 0 10px; font-size: 12px; }
+      .column-heading { align-items: flex-start; flex-wrap: wrap; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .button { transition: none; }
+      /* TODO：后续添加动画时，在此提供减少动态效果的替代样式。 */
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <!-- 标题区：项目名称、副标题及三个学习阶段。 -->
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">n↔</span>
+        <span>进制实验室</span>
+      </div>
+      <div class="hero">
+        <h1>进位制转换步骤演示器</h1>
+        <p class="hero-description">让每一次除法都有迹可循，一步步看懂进位制转换。</p>
+        <div class="learning-path" aria-label="学习路径">
+          <span class="path-item"><span class="path-number">1</span>输入数字</span>
+          <span class="path-arrow" aria-hidden="true">→</span>
+          <span class="path-item"><span class="path-number">2</span>除基取余</span>
+          <span class="path-arrow" aria-hidden="true">→</span>
+          <span class="path-item"><span class="path-number">3</span>逆序得结果</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主体双栏：左侧固定 340px，右侧自适应；900px 及以下自动上下堆叠。 -->
+    <main class="workspace-layout">
+      <!-- 左栏：卡片外标题与状态、卡片内控制台及结果直出面板。 -->
+      <div class="column-stack">
+        <div class="column-heading">
+          <h2 id="control-heading">转换控制台</h2>
+          <!-- 运行状态提示位：后续显示待输入、待演示、转换中、已完成等状态。 -->
+          <span class="status-badge" id="demo-status" role="status">
+            <span class="status-dot" aria-hidden="true"></span>待输入
+          </span>
+        </div>
+
+        <!-- 左侧控制卡片：输入、进制选择、操作按钮和独立结果直出面板。 -->
+        <section class="panel console-panel" aria-labelledby="control-heading">
+        <div class="control-grid">
+          <!-- 十进制输入控件：后续载入时校验非负整数与数值范围。 -->
+          <div class="form-field">
+            <label for="decimal-input">十进制数字<span class="field-note">非负整数</span></label>
+            <div class="input-wrapper">
+              <input id="decimal-input" name="decimal" type="number" min="0" step="1" placeholder="例如 27" inputmode="numeric">
+              <span class="input-suffix" aria-hidden="true">DEC</span>
+            </div>
+          </div>
+
+          <!-- 目标进制选择控件：当前预留二进制与八进制。 -->
+          <div class="form-field">
+            <label for="base-select">目标进制</label>
+            <select id="base-select" name="base">
+              <option value="2">二进制（2）</option>
+              <option value="8">八进制（8）</option>
+            </select>
+          </div>
+
+          <!-- 操作按钮组：各按钮已绑定独立的空点击事件函数。 -->
+          <div class="button-group" role="group" aria-label="演示控制">
+            <!-- 载入重置按钮：后续读取输入、清空步骤和结果，并重置播放状态。 -->
+            <button class="button button-reset" id="reset-button" type="button">
+              <span class="button-icon" aria-hidden="true">↻</span>载入重置
+            </button>
+            <!-- 下一步按钮：后续计算并展示一次除基取余操作。 -->
+            <button class="button button-primary" id="next-button" type="button">
+              下一步<span class="button-icon" aria-hidden="true">→</span>
+            </button>
+            <!-- 自动播放按钮：后续定时推进步骤，可扩展为播放／暂停切换。 -->
+            <button class="button button-play" id="autoplay-button" type="button">
+              <span class="button-icon play-icon" aria-hidden="true">▶</span>自动播放
+            </button>
+          </div>
+        </div>
+        <!-- 左侧结果直出面板：后续在输入载入成功时直接输出答案，无需等待演示完成。 -->
+        <section class="direct-result-panel" aria-labelledby="direct-result-heading">
+          <div class="subsection-heading">
+            <h3 id="direct-result-heading">结果直出</h3>
+          </div>
+          <!-- 直接结果容器：分别展示原十进制数、目标进制与转换结果。 -->
+          <div class="direct-result-box" id="direct-result-box">
+            <dl class="result-summary">
+              <!-- 原始十进制数展示位：载入后同步校验通过的输入。 -->
+              <div class="summary-row">
+                <dt>原十进制数</dt>
+                <dd id="direct-decimal-value">—</dd>
+              </div>
+              <!-- 目标进制展示位：载入后同步二进制（2）或八进制（8）。 -->
+              <div class="summary-row">
+                <dt>目标进制</dt>
+                <dd id="direct-base-value">—</dd>
+              </div>
+            </dl>
+            <!-- 最终数值输出位：后续由 renderDirectResult(decimal, base) 填入。 -->
+            <div class="direct-result-value">
+              <p class="result-label" id="direct-result-label">转换结果</p>
+              <output class="direct-result-output" id="direct-result-output" aria-labelledby="direct-result-label" aria-live="polite">—</output>
+            </div>
+          </div>
+          <!-- 简短结论占位：后续显示“十进制 27 对应二进制 11011”等说明。 -->
+          <p class="result-conclusion" id="result-conclusion"></p>
+        </section>
+        </section>
+      </div>
+
+      <!-- 右栏：卡片外标题和方法说明，卡片内逐行演示转换步骤。 -->
+      <div class="column-stack">
+        <div class="column-heading step-column-heading">
+          <h2 id="steps-heading">转换步骤演示</h2>
+        </div>
+        <!-- 右侧步骤演示卡片：保留余数逆序结果与动画展示区域。 -->
+        <section class="panel step-panel" aria-labelledby="steps-heading">
+
+        <!-- 阶段 01 标题：与下方的“余数逆序”阶段标题处于同一层级。 -->
+        <div class="subsection-heading phase-heading">
+          <h3 class="phase-title"><span class="phase-number" aria-hidden="true">01</span>除基取余，直到商为 0</h3>
+        </div>
+        <!-- 步骤表格展示容器：算式保持列对齐，小屏局部横向滚动。 -->
+        <div class="step-table">
+          <!-- 步骤列标题：与下方步骤模板共用网格列宽。 -->
+          <div class="step-table-header" aria-hidden="true">
+            <span>步骤</span><span>除基算式</span><span>余数</span>
+          </div>
+          <!-- 动态步骤列表：初始为空，后续由 appendStep(step) 逐行追加。 -->
+          <ol class="step-list" id="step-list" aria-label="除基取余步骤" aria-live="polite" aria-relevant="additions"></ol>
+        </div>
+
+        <!-- 步骤空状态容器：实际步骤出现时隐藏；算式仅作格式示例。 -->
+        <div class="step-empty" id="step-empty">
+          <span class="empty-icon" aria-hidden="true">÷</span>
+          <p class="empty-title">准备好，开始一次转换</p>
+          <p class="empty-description">载入数字后，转换步骤将在这里逐行展开。</p>
+        </div>
+
+        <!-- 步骤进度与余数图例：后续同步更新已展示的步骤数量。 -->
+        <div class="step-footer">
+          <span id="step-count" role="status">已展示 0 步</span>
+          <span class="remainder-legend"><span class="legend-swatch" aria-hidden="true"></span>记录每一步的余数</span>
+        </div>
+
+        <!-- 右侧底部余数逆序结果区：仅在全部步骤完成后呈现推导结果。 -->
+        <section class="reversal-section" aria-labelledby="reverse-result-heading">
+          <div class="subsection-heading">
+            <h3 class="phase-title" id="reverse-result-heading"><span class="phase-number" aria-hidden="true">02</span>余数逆序</h3>
+          </div>
+
+          <!-- 逆序结果主容器：与左侧结果直出面板独立，保留完整演示过程。 -->
+          <div class="result-box" id="reverse-result-box">
+            <!-- 逆序结果等待态：数字槽为装饰，不代表实际结果或固定结果位数。 -->
+            <div class="result-placeholder" id="reverse-result-placeholder">
+              <div class="digit-placeholders" aria-hidden="true">
+                <span class="digit-slot">–</span><span class="digit-slot">–</span>
+                <span class="digit-slot">–</span><span class="digit-slot">–</span>
+                <span class="digit-slot">–</span>
+              </div>
+              <p>从上往下，将余数逆序拼接成最终结果</p>
+            </div>
+            <!-- 余数序列容器：后续放置逆序排列的余数块，初始隐藏。 -->
+            <div class="remainder-sequence" id="remainder-sequence" aria-label="逆序排列的余数" hidden></div>
+            <!-- 最终演示结果输出位：后续显示原数、目标进制及逆序拼接结果。 -->
+            <output class="result-content" id="reverse-result-content" aria-label="余数逆序拼接结果" aria-live="polite" hidden></output>
+            <!-- 动画展示容器：后续承载余数从下往上移动、拼接和结果入场动画。 -->
+            <div class="result-animation-layer" id="result-animation-layer" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- 单步算式模板：不在初始页面显示，后续复制模板并填入数据。
+       .step-equation 中的“余”与右侧余数衔接，保持每行算式清晰对齐。 -->
+  <template id="step-item-template">
+    <li class="step-item">
+      <span class="step-index" data-field="index"></span>
+      <span class="step-equation">
+        <span data-field="dividend"></span><span>÷</span>
+        <span data-field="base"></span><span>=</span>
+        <span data-field="quotient"></span><span class="equation-word">余</span>
+      </span>
+      <span class="step-remainder" data-field="remainder"></span>
+    </li>
+  </template>
+
+  <script>
+    "use strict";
+
+    (() => {
+      // 统一保留元素引用，便于后续接入状态、计算过程与动画。
+      const elements = {
+        decimalInput: document.getElementById("decimal-input"),
+        baseSelect: document.getElementById("base-select"),
+        resetButton: document.getElementById("reset-button"),
+        nextButton: document.getElementById("next-button"),
+        autoplayButton: document.getElementById("autoplay-button"),
+        demoStatus: document.getElementById("demo-status"),
+        directResultBox: document.getElementById("direct-result-box"),
+        directDecimalValue: document.getElementById("direct-decimal-value"),
+        directBaseValue: document.getElementById("direct-base-value"),
+        directResultOutput: document.getElementById("direct-result-output"),
+        resultConclusion: document.getElementById("result-conclusion"),
+        stepList: document.getElementById("step-list"),
+        stepEmpty: document.getElementById("step-empty"),
+        stepCount: document.getElementById("step-count"),
+        stepTemplate: document.getElementById("step-item-template"),
+        reverseResultBox: document.getElementById("reverse-result-box"),
+        reverseResultPlaceholder: document.getElementById("reverse-result-placeholder"),
+        remainderSequence: document.getElementById("remainder-sequence"),
+        reverseResultContent: document.getElementById("reverse-result-content"),
+        resultAnimationLayer: document.getElementById("result-animation-layer")
+      };
+
+      // 载入重置：本轮仅提供空事件函数，不执行计算或修改页面状态。
+      function handleLoadReset() {
+        // TODO：读取数字及进制；校验空值、非负整数和安全整数范围。
+        // TODO：停止播放定时器及动画，清空步骤、余数序列，恢复右侧结果等待态。
+        // TODO：初始化当前被除数、余数数组、步骤索引及完成状态。
+        // TODO：单独处理输入为 0 的情况，避免产生空结果。
+        // TODO：载入成功后调用 renderDirectResult(decimal, base)，直接更新左侧答案。
+        // TODO：同步“待输入／待演示／转换中／已完成”状态及按钮可用性。
+      }
+
+      // 下一步：后续每次只推进一次除基取余。
+      function handleNextStep() {
+        // TODO：检查已载入且尚未完成，再计算商与余数。
+        // TODO：调用 appendStep(step)，保存余数并将商作为下一步被除数。
+        // TODO：当商为 0 时标记完成、停止播放并调用 renderReversedResult(...)。
+      }
+
+      // 自动播放：后续复用单步逻辑，并管理播放／暂停状态。
+      function handleAutoPlay() {
+        // TODO：启动或暂停定时器，按设定间隔调用 handleNextStep()。
+        // TODO：防止重复创建定时器；完成、重置或页面退出时清理。
+        // TODO：同步按钮文案、可用状态及必要的无障碍状态。
+      }
+
+      /**
+       * 左侧结果直出函数占位：载入有效输入后直接呈现最终答案。
+       * @param {number} decimal 原始十进制非负安全整数。
+       * @param {2|8} base 目标进制。
+       */
+      function renderDirectResult(decimal, base) {
+        // TODO：根据 decimal 与 base 计算最终转换结果，包括输入为 0 的情况。
+        // TODO：使用 textContent 填充原十进制数、目标进制与 directResultOutput。
+        // TODO：更新 resultConclusion，例如“十进制 27 对应二进制 11011”。
+        // TODO：此函数只更新左侧直出面板；右侧演示按步骤独立推进。
+      }
+
+      /**
+       * 动态追加一行算式的渲染占位。
+       * @param {{ index: number, dividend: number, base: number,
+       *   quotient: number, remainder: number }} step 单步计算数据。
+       */
+      function appendStep(step) {
+        // TODO：复制 elements.stepTemplate.content，使用 textContent 填充 data-field。
+        // TODO：追加到 elements.stepList，隐藏空状态，更新步骤计数。
+        // TODO：按需滚动到新增步骤，并预留当前步骤高亮入口。
+      }
+
+      /**
+       * 余数逆序拼接与最终结果渲染占位，仅在计算完成后调用。
+       * @param {number[]} remainders 按计算先后顺序记录的余数。
+       * @param {number} decimal 原始十进制数字。
+       * @param {2|8} base 目标进制。
+       */
+      function renderReversedResult(remainders, decimal, base) {
+        // TODO：复制余数数组后逆序并拼接，保留原始步骤数据顺序。
+        // TODO：向 remainderSequence 填入逆序余数块并显示，隐藏右侧等待态。
+        // TODO：向 reverseResultContent 写入原数、结果和进制下标并显示。
+        // TODO：更新完成状态，调用 animateResult() 播放入场效果。
+      }
+
+      // 结果动画占位：后续实现余数从下向上读取、移动、拼接与结果入场。
+      function animateResult() {
+        // TODO：使用 resultAnimationLayer 承载动画；完成或重置时清理。
+        // TODO：尊重 prefers-reduced-motion，用户减少动态效果时直接呈现结果。
+      }
+
+      // 三个按钮已绑定各自的空函数，后续直接补充函数体即可。
+      elements.resetButton.addEventListener("click", handleLoadReset);
+      elements.nextButton.addEventListener("click", handleNextStep);
+      elements.autoplayButton.addEventListener("click", handleAutoPlay);
+    })();
+  </script>
+</body>
+</html>
