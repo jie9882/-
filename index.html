@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="进位制转换课堂演示页面，通过除基取余、逆序排列，理解十进制整数到二进制、八进制的转换。">
+  <meta name="description" content="进位制转换课堂演示页面，支持二进制、八进制、十进制、十六进制互转，逐步展示按权展开、除基取余与余数逆序，并核对结果。">
   <title>进位制转换步骤演示器</title>
   <style>
     /* 基础样式与设计变量：无需下载字体或其他外部资源。 */
@@ -88,6 +88,13 @@
     input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
     input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
     select { cursor: pointer; }
+    /* 源进制 / 目标进制并排，中间为交换按钮。 */
+    .base-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); align-items: end; gap: 8px; }
+    .swap-button { display: grid; place-items: center; height: 46px; border: 1px solid #dbe2eb; border-radius: 9px; background: #fcfdff; color: #64748b; font-size: 18px; line-height: 1; transition: background-color .18s, border-color .18s, color .18s; }
+    .swap-button:hover { background: #f3f6fa; border-color: #cbd6e5; color: var(--blue); }
+    .swap-button:disabled { opacity: .5; cursor: not-allowed; }
+    .swap-button:disabled:hover { background: #fcfdff; border-color: #dbe2eb; color: #64748b; }
+    .base-row select { padding: 0 10px; font-size: 13px; }
     .button-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
     .button-reset { grid-column: 1 / -1; }
     .button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 46px; padding: 0 16px; border: 1px solid var(--border); border-radius: 9px; background: #fff; color: #4a5d75; font-weight: 500; white-space: nowrap; transition: background-color .18s, border-color .18s; }
@@ -96,6 +103,9 @@
     .button-primary:hover { border-color: var(--blue-hover); background: var(--blue-hover); }
     .button-play { background: var(--blue-light); border-color: #e0e9fa; color: #4266a6; }
     .button-play:hover { background: #e1ebfb; border-color: #cbdaf4; }
+    /* 查看按权展开：定位到阶段 03，使用绿色系与“验证”语义呼应。 */
+    .button-weight { grid-column: 1 / -1; background: #f2f8f5; border-color: #d6e8df; color: #2f6d5c; }
+    .button-weight:hover { background: #e9f4ee; border-color: #c3ddd1; }
     .button-icon { font-size: 16px; line-height: 1; }
     .play-icon { font-size: 11px; }
     /* 左侧结果直出：原数、目标进制、结果与结论各保留独立容器。 */
@@ -109,6 +119,8 @@
     .summary-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
     .summary-row dt { flex-shrink: 0; color: var(--muted); font-size: 12px; }
     .summary-row dd { min-width: 0; margin: 0; overflow-wrap: anywhere; text-align: right; font-variant-numeric: tabular-nums; }
+    .direct-source-value { font-family: Consolas, "Microsoft YaHei", monospace; font-size: 15px; }
+    .direct-source-value sub { font-size: .65em; }
     .direct-result-value { margin-top: 15px; padding-top: 14px; border-top: 1px solid #e0e8f4; }
     .result-label { color: var(--muted); font-size: 12px; }
     .direct-result-output { display: block; margin-top: 5px; overflow-wrap: anywhere; color: var(--blue); font: 600 30px/1.5 Consolas, monospace; }
@@ -142,9 +154,92 @@
     .digit-placeholders { display: flex; gap: 9px; }
     .digit-slot { display: grid; place-items: center; width: 35px; height: 42px; border: 1px solid #e0e7f1; border-radius: 7px; background: #fff; color: #a2b3c9; font: 20px Consolas, monospace; }
     .result-placeholder p { color: var(--muted); font-size: 12px; }
-    .result-content { max-width: 100%; overflow-wrap: anywhere; color: var(--blue); font: 600 clamp(26px, 4vw, 38px)/1.5 Consolas, monospace; }
+    .result-content { max-width: 100%; overflow-wrap: anywhere; color: var(--blue); font: 600 clamp(26px, 4vw, 38px)/1.5 Consolas, monospace; animation: fade-up .35s ease both; }
     .result-content sub { font-size: .45em; }
     .result-animation-layer { position: absolute; inset: 0; pointer-events: none; }
+
+    /* 新增：输入校验提示与状态徽标配色。 */
+    .field-error { margin-top: 8px; color: #a8432e; font-size: 12px; }
+    .field-error:empty { display: none; }
+    .status-badge[data-state="ready"] { background: #eef3fb; color: #40608f; }
+    .status-badge[data-state="ready"] .status-dot { background: #6d8bb8; }
+    .status-badge[data-state="running"] { background: #edf3fd; color: #3f63a3; }
+    .status-badge[data-state="running"] .status-dot { background: #5b82c9; }
+    .status-badge[data-state="done"] { background: #edf7f3; color: #2f6d5c; }
+    .status-badge[data-state="done"] .status-dot { background: #4f9884; }
+    .status-badge[data-state="error"] { background: #fdf0ee; color: #a4402f; }
+    .status-badge[data-state="error"] .status-dot { background: #c0604a; }
+
+    /* 新增：按钮禁用态、步骤高亮与余数块。 */
+    .button:disabled { opacity: .5; cursor: not-allowed; }
+    .button:disabled:hover { background: #fff; border-color: var(--border); }
+    .button-primary:disabled:hover { border-color: var(--blue); background: var(--blue); }
+    .button-play:disabled:hover { border-color: #e0e9fa; background: var(--blue-light); }
+    .step-item { transition: background-color .2s ease; }
+    .step-item.is-current { background: #f4f8ff; }
+    .step-item.is-done .step-index { color: #8ea1b8; }
+    .remainder-chip {
+      display: grid;
+      place-items: center;
+      min-width: 38px;
+      height: 38px;
+      padding: 0 8px;
+      border: 1px solid #cfe4db;
+      border-radius: 9px;
+      background: var(--green-light);
+      color: var(--green);
+      font: 600 18px/1 Consolas, monospace;
+      animation: chip-in .3s ease both;
+    }
+    /* 尚未计算出的余数槽位：用虚线和问号表示“等待填入”。 */
+    .remainder-chip.is-pending { border-style: dashed; border-color: #dbe4ef; background: #f6f9fc; color: #a7b4c6; }
+    .remainder-chip.is-revealed { animation: chip-pop .35s ease; }
+    @keyframes chip-pop {
+      0% { transform: scale(.82); }
+      60% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    /* 新增：阶段 03 按权展开验证。 */
+    .weight-section { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--border); }
+    /* 阶段 01 位于卡片顶部，无需再画分隔线。 */
+    .source-expand-section { margin-top: 0; padding-top: 0; border-top: 0; }
+    /* 阶段 02 与上方内容分隔；若阶段 01 隐藏，则贴齐卡片顶部。 */
+    .division-section { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--border); }
+    .source-expand-section[hidden] + .notice-box + .division-section { margin-top: 0; padding-top: 0; border-top: 0; }
+    /* 目标进制为十进制时的提示条。 */
+    .notice-box { display: flex; align-items: flex-start; gap: 10px; margin-top: 22px; padding: 16px 18px; border: 1px dashed #cfe0d8; border-radius: 12px; background: #f6fbf8; color: #357564; font-size: 13px; }
+    .notice-icon { display: grid; place-items: center; flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; background: #e3f1ea; font-size: 12px; }
+    .weight-box { padding: 18px; border: 1px solid #e0e8f4; border-radius: 12px; background: #f8fafd; }
+    .weight-placeholder { color: var(--muted); font-size: 12px; text-align: center; }
+    .weight-equation { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; color: #35507b; font: 17px/1.7 Consolas, monospace; }
+    .weight-number { color: var(--blue); font-size: 19px; font-weight: 600; }
+    .weight-number sub { font-size: .55em; }
+    .weight-operator { color: #8a9aaf; font-size: 14px; }
+    .weight-term { display: inline-flex; align-items: baseline; gap: 1px; padding: 3px 9px; border: 1px solid #dbe6f5; border-radius: 8px; background: #fff; animation: fade-up .28s ease both; }
+    .weight-term sup { font-size: .62em; }
+    .weight-term.is-zero { border-color: #e6ecf4; background: #f4f7fb; color: #8b9bb0; }
+    .weight-products { margin-top: 9px; overflow-wrap: anywhere; color: #4a5d75; text-align: center; font: 15px/1.7 Consolas, monospace; animation: fade-up .3s ease both; }
+    .weight-products .is-zero { color: #9aa9bd; }
+    .weight-total { margin-top: 4px; color: var(--blue); text-align: center; font: 600 19px/1.6 Consolas, monospace; animation: fade-up .3s ease both; }
+    .weight-check { margin-top: 6px; color: var(--green); text-align: center; font-size: 12px; animation: fade-up .3s ease both; }
+    .weight-check.is-warning { color: #a4402f; }
+    .weight-check.is-pending { color: var(--muted); }
+    .weight-box.is-verified { border-color: #bfdccf; background: #f6fbf8; }
+    .weight-box.is-highlight { animation: weight-flash 1s ease; }
+    @keyframes weight-flash {
+      0% { box-shadow: 0 0 0 4px #3575642e; }
+      100% { box-shadow: 0 0 0 0 #35756400; }
+    }
+
+    @keyframes chip-in {
+      from { opacity: 0; transform: translateY(6px) scale(.94); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(7px); }
+      to { opacity: 1; transform: none; }
+    }
 
     /* 小屏按文档顺序上下堆叠：控制台在前，步骤演示在后。 */
     @media (max-width: 900px) {
@@ -168,14 +263,15 @@
       .column-heading { align-items: flex-start; flex-wrap: wrap; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .button { transition: none; }
-      /* TODO：后续添加动画时，在此提供减少动态效果的替代样式。 */
+      .button, .step-item { transition: none; }
+      /* 用户开启减少动态效果时，所有步骤与结果直接呈现。 */
+      .remainder-chip, .result-content, .weight-term, .weight-products, .weight-total, .weight-check { animation: none !important; }
     }
   </style>
 </head>
 <body>
   <div class="page-shell">
-    <!-- 标题区：项目名称、副标题及三个学习阶段。 -->
+    <!-- 标题区：项目名称、副标题及四个学习阶段。 -->
     <header class="site-header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">n↔</span>
@@ -183,13 +279,15 @@
       </div>
       <div class="hero">
         <h1>进位制转换步骤演示器</h1>
-        <p class="hero-description">让每一次除法都有迹可循，一步步看懂进位制转换。</p>
+        <p class="hero-description">二进制、八进制、十进制、十六进制互转，每一步都有迹可循。</p>
         <div class="learning-path" aria-label="学习路径">
-          <span class="path-item"><span class="path-number">1</span>输入数字</span>
+          <span class="path-item"><span class="path-number">1</span>输入与选进制</span>
           <span class="path-arrow" aria-hidden="true">→</span>
-          <span class="path-item"><span class="path-number">2</span>除基取余</span>
+          <span class="path-item"><span class="path-number">2</span>按权展开</span>
           <span class="path-arrow" aria-hidden="true">→</span>
-          <span class="path-item"><span class="path-number">3</span>逆序得结果</span>
+          <span class="path-item"><span class="path-number">3</span>除基取余</span>
+          <span class="path-arrow" aria-hidden="true">→</span>
+          <span class="path-item"><span class="path-number">4</span>逆序并验证</span>
         </div>
       </div>
     </header>
@@ -200,119 +298,171 @@
       <div class="column-stack">
         <div class="column-heading">
           <h2 id="control-heading">转换控制台</h2>
-          <!-- 运行状态提示位：后续显示待输入、待演示、转换中、已完成等状态。 -->
-          <span class="status-badge" id="demo-status" role="status">
-            <span class="status-dot" aria-hidden="true"></span>待输入
+          <!-- 运行状态提示位：显示待输入、待演示、转换中、已完成、输入无效等状态。 -->
+          <span class="status-badge" id="demo-status" role="status" data-state="idle">
+            <span class="status-dot" aria-hidden="true"></span><span id="status-text">待输入</span>
           </span>
         </div>
 
         <!-- 左侧控制卡片：输入、进制选择、操作按钮和独立结果直出面板。 -->
         <section class="panel console-panel" aria-labelledby="control-heading">
         <div class="control-grid">
-          <!-- 十进制输入控件：后续载入时校验非负整数与数值范围。 -->
+          <!-- 待转换数字：允许输入各进制允许的数字/字母，载入时按源进制校验。 -->
           <div class="form-field">
-            <label for="decimal-input">十进制数字<span class="field-note">非负整数</span></label>
+            <label for="number-input">待转换数字<span class="field-note">0-9 / A-F</span></label>
             <div class="input-wrapper">
-              <input id="decimal-input" name="decimal" type="number" min="0" step="1" placeholder="例如 27" inputmode="numeric">
-              <span class="input-suffix" aria-hidden="true">DEC</span>
+              <input id="number-input" name="number" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="32" placeholder="例如 27">
+              <span class="input-suffix" id="input-suffix" aria-hidden="true">DEC</span>
+            </div>
+            <!-- 输入校验提示位：输入不合法时显示具体原因。 -->
+            <p class="field-error" id="input-error" role="alert"></p>
+          </div>
+
+          <!-- 源进制与目标进制：中间按钮可交换两者，并把当前结果作为新输入。 -->
+          <div class="base-row">
+            <div class="form-field">
+              <label for="source-base-select">源进制</label>
+              <select id="source-base-select" name="sourceBase">
+                <option value="2">二进制</option>
+                <option value="8">八进制</option>
+                <option value="10" selected>十进制</option>
+                <option value="16">十六进制</option>
+              </select>
+            </div>
+            <button class="swap-button" id="swap-button" type="button" title="交换源进制与目标进制" aria-label="交换源进制与目标进制">⇄</button>
+            <div class="form-field">
+              <label for="base-select">目标进制</label>
+              <select id="base-select" name="base">
+                <option value="2" selected>二进制</option>
+                <option value="8">八进制</option>
+                <option value="10">十进制</option>
+                <option value="16">十六进制</option>
+              </select>
             </div>
           </div>
 
-          <!-- 目标进制选择控件：当前预留二进制与八进制。 -->
-          <div class="form-field">
-            <label for="base-select">目标进制</label>
-            <select id="base-select" name="base">
-              <option value="2">二进制（2）</option>
-              <option value="8">八进制（8）</option>
-            </select>
-          </div>
-
-          <!-- 操作按钮组：各按钮已绑定独立的空点击事件函数。 -->
+          <!-- 操作按钮组：载入、单步推进、自动播放与按权展开。 -->
           <div class="button-group" role="group" aria-label="演示控制">
-            <!-- 载入重置按钮：后续读取输入、清空步骤和结果，并重置播放状态。 -->
+            <!-- 载入重置按钮：读取输入、清空步骤和结果，并重置播放状态。 -->
             <button class="button button-reset" id="reset-button" type="button">
               <span class="button-icon" aria-hidden="true">↻</span>载入重置
             </button>
-            <!-- 下一步按钮：后续计算并展示一次除基取余操作。 -->
+            <!-- 下一步按钮：每次计算并展示一次除基取余。 -->
             <button class="button button-primary" id="next-button" type="button">
               下一步<span class="button-icon" aria-hidden="true">→</span>
             </button>
-            <!-- 自动播放按钮：后续定时推进步骤，可扩展为播放／暂停切换。 -->
-            <button class="button button-play" id="autoplay-button" type="button">
-              <span class="button-icon play-icon" aria-hidden="true">▶</span>自动播放
+            <!-- 自动播放按钮：定时推进步骤，可切换为暂停。 -->
+            <button class="button button-play" id="autoplay-button" type="button" aria-pressed="false">
+              <span class="button-icon play-icon" id="autoplay-icon" aria-hidden="true">▶</span><span id="autoplay-label">自动播放</span>
+            </button>
+            <!-- 查看按权展开按钮：定位到结果验证或源数展开，并高亮展开区域。 -->
+            <button class="button button-weight" id="weight-button" type="button">
+              <span class="button-icon" aria-hidden="true">∑</span>查看按权展开
             </button>
           </div>
         </div>
-        <!-- 左侧结果直出面板：后续在输入载入成功时直接输出答案，无需等待演示完成。 -->
+        <!-- 左侧结果直出面板：输入载入成功时直接输出答案，无需等待演示完成。 -->
         <section class="direct-result-panel" aria-labelledby="direct-result-heading">
           <div class="subsection-heading">
             <h3 id="direct-result-heading">结果直出</h3>
           </div>
-          <!-- 直接结果容器：分别展示原十进制数、目标进制与转换结果。 -->
+          <!-- 直接结果容器：展示原数、十进制值、目标进制与转换结果。 -->
           <div class="direct-result-box" id="direct-result-box">
             <dl class="result-summary">
-              <!-- 原始十进制数展示位：载入后同步校验通过的输入。 -->
+              <!-- 原数展示位：源进制下的输入（带进制下标）。 -->
               <div class="summary-row">
-                <dt>原十进制数</dt>
+                <dt>原数</dt>
+                <dd id="direct-source-value" class="direct-source-value">—</dd>
+              </div>
+              <!-- 十进制值展示位：按权展开（或十进制输入）得到的中间值。 -->
+              <div class="summary-row">
+                <dt>十进制值</dt>
                 <dd id="direct-decimal-value">—</dd>
               </div>
-              <!-- 目标进制展示位：载入后同步二进制（2）或八进制（8）。 -->
+              <!-- 目标进制展示位：二进制（2）、八进制（8）、十进制（10）或十六进制（16）。 -->
               <div class="summary-row">
                 <dt>目标进制</dt>
                 <dd id="direct-base-value">—</dd>
               </div>
             </dl>
-            <!-- 最终数值输出位：后续由 renderDirectResult(decimal, base) 填入。 -->
+            <!-- 最终数值输出位：由 renderDirectResult() 填入。 -->
             <div class="direct-result-value">
               <p class="result-label" id="direct-result-label">转换结果</p>
               <output class="direct-result-output" id="direct-result-output" aria-labelledby="direct-result-label" aria-live="polite">—</output>
             </div>
           </div>
-          <!-- 简短结论占位：后续显示“十进制 27 对应二进制 11011”等说明。 -->
+          <!-- 简短结论：显示“二进制 1101 转换为八进制是 15；十进制值为 13”等说明。 -->
           <p class="result-conclusion" id="result-conclusion"></p>
         </section>
         </section>
       </div>
 
-      <!-- 右栏：卡片外标题和方法说明，卡片内逐行演示转换步骤。 -->
+      <!-- 右栏：卡片外标题和演示区，卡片内逐行展示除基取余、余数逆序与按权展开。 -->
       <div class="column-stack">
         <div class="column-heading step-column-heading">
           <h2 id="steps-heading">转换步骤演示</h2>
         </div>
-        <!-- 右侧步骤演示卡片：保留余数逆序结果与动画展示区域。 -->
+        <!-- 右侧步骤演示卡片：按权展开、除基取余、余数逆序与验证。 -->
         <section class="panel step-panel" aria-labelledby="steps-heading">
 
-        <!-- 阶段 01 标题：与下方的“余数逆序”阶段标题处于同一层级。 -->
-        <div class="subsection-heading phase-heading">
-          <h3 class="phase-title"><span class="phase-number" aria-hidden="true">01</span>除基取余，直到商为 0</h3>
-        </div>
-        <!-- 步骤表格展示容器：算式保持列对齐，小屏局部横向滚动。 -->
-        <div class="step-table">
-          <!-- 步骤列标题：与下方步骤模板共用网格列宽。 -->
-          <div class="step-table-header" aria-hidden="true">
-            <span>步骤</span><span>除基算式</span><span>余数</span>
-          </div>
-          <!-- 动态步骤列表：初始为空，后续由 appendStep(step) 逐行追加。 -->
-          <ol class="step-list" id="step-list" aria-label="除基取余步骤" aria-live="polite" aria-relevant="additions"></ol>
-        </div>
-
-        <!-- 步骤空状态容器：实际步骤出现时隐藏；算式仅作格式示例。 -->
-        <div class="step-empty" id="step-empty">
-          <span class="empty-icon" aria-hidden="true">÷</span>
-          <p class="empty-title">准备好，开始一次转换</p>
-          <p class="empty-description">载入数字后，转换步骤将在这里逐行展开。</p>
-        </div>
-
-        <!-- 步骤进度与余数图例：后续同步更新已展示的步骤数量。 -->
-        <div class="step-footer">
-          <span id="step-count" role="status">已展示 0 步</span>
-          <span class="remainder-legend"><span class="legend-swatch" aria-hidden="true"></span>记录每一步的余数</span>
-        </div>
-
-        <!-- 右侧底部余数逆序结果区：仅在全部步骤完成后呈现推导结果。 -->
-        <section class="reversal-section" aria-labelledby="reverse-result-heading">
+        <!-- 阶段 01：源数按权展开为十进制（源进制为十进制时隐藏）。 -->
+        <section class="weight-section source-expand-section" id="source-expand-section" aria-labelledby="source-expand-heading" hidden>
           <div class="subsection-heading">
-            <h3 class="phase-title" id="reverse-result-heading"><span class="phase-number" aria-hidden="true">02</span>余数逆序</h3>
+            <h3 class="phase-title" id="source-expand-heading"><span class="phase-number" aria-hidden="true">01</span>按权展开：源进制 → 十进制</h3>
+            <span class="section-caption">每位数字 × 源基数的幂，再相加</span>
+          </div>
+          <div class="weight-box" id="source-expand-box">
+            <p class="weight-placeholder" id="source-expand-placeholder">源数不是十进制时，这里会把源数逐位按权展开并相加，得到十进制值。</p>
+            <div id="source-expand-content" hidden>
+              <div class="weight-equation" id="source-expand-equation"></div>
+              <div class="weight-products" id="source-expand-products"></div>
+              <div class="weight-total" id="source-expand-total"></div>
+              <p class="weight-check" id="source-expand-check"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 目标进制为十进制时的提示：按权展开的结果就是答案，无需再做除法。 -->
+        <section class="notice-box" id="no-division-notice" hidden>
+          <span class="notice-icon" aria-hidden="true">✓</span>
+          <p id="no-division-notice-text">目标进制是十进制，无需再除基取余。</p>
+        </section>
+
+        <!-- 阶段 02：十进制值不断除以目标基数，直到商为 0。 -->
+        <section class="division-section" id="division-section" aria-labelledby="division-heading">
+          <div class="subsection-heading phase-heading">
+            <h3 class="phase-title" id="division-heading"><span class="phase-number" aria-hidden="true">02</span>除基取余：十进制 → 目标进制</h3>
+            <span class="section-caption" id="division-caption">从十进制值开始，不断除以目标基数</span>
+          </div>
+          <!-- 步骤表格展示容器：算式保持列对齐，小屏局部横向滚动。 -->
+          <div class="step-table">
+            <!-- 步骤列标题：与下方步骤模板共用网格列宽。 -->
+            <div class="step-table-header" aria-hidden="true">
+              <span>步骤</span><span>除基算式</span><span>余数</span>
+            </div>
+            <!-- 动态步骤列表：初始为空，由 appendStep(step) 逐行追加。 -->
+            <ol class="step-list" id="step-list" aria-label="除基取余步骤" aria-live="polite" aria-relevant="additions"></ol>
+          </div>
+
+          <!-- 步骤空状态容器：实际步骤出现时隐藏；算式仅作格式示例。 -->
+          <div class="step-empty" id="step-empty">
+            <span class="empty-icon" aria-hidden="true">÷</span>
+            <p class="empty-title">准备好，开始一次转换</p>
+            <p class="empty-description">载入数字后，转换步骤将在这里逐行展开。</p>
+          </div>
+
+          <!-- 步骤进度与余数图例：同步更新已展示的步骤数量。 -->
+          <div class="step-footer">
+            <span id="step-count" role="status">已展示 0 步</span>
+            <span class="remainder-legend"><span class="legend-swatch" aria-hidden="true"></span>记录每一步的余数</span>
+          </div>
+        </section>
+
+        <!-- 阶段 03：余数逆序：按计算顺序记录，完成后从下往上读出。 -->
+        <section class="reversal-section" id="reversal-section" aria-labelledby="reverse-result-heading">
+          <div class="subsection-heading">
+            <h3 class="phase-title" id="reverse-result-heading"><span class="phase-number" aria-hidden="true">03</span>余数逆序</h3>
+            <span class="section-caption" id="reverse-caption">按计算顺序记录，完成后逆序读出</span>
           </div>
 
           <!-- 逆序结果主容器：与左侧结果直出面板独立，保留完整演示过程。 -->
@@ -324,14 +474,31 @@
                 <span class="digit-slot">–</span><span class="digit-slot">–</span>
                 <span class="digit-slot">–</span>
               </div>
-              <p>从上往下，将余数逆序拼接成最终结果</p>
+              <p>载入数字后，这里会按步骤数出现余数槽位；每执行一步填入一个余数，全部完成后逆序读出结果。</p>
             </div>
-            <!-- 余数序列容器：后续放置逆序排列的余数块，初始隐藏。 -->
+            <!-- 余数序列容器：放置逆序排列的余数块，初始隐藏。 -->
             <div class="remainder-sequence" id="remainder-sequence" aria-label="逆序排列的余数" hidden></div>
-            <!-- 最终演示结果输出位：后续显示原数、目标进制及逆序拼接结果。 -->
+            <!-- 最终演示结果输出位：显示原数、目标进制及逆序拼接结果。 -->
             <output class="result-content" id="reverse-result-content" aria-label="余数逆序拼接结果" aria-live="polite" hidden></output>
-            <!-- 动画展示容器：后续承载余数从下往上移动、拼接和结果入场动画。 -->
+            <!-- 动画展示容器：承载余数入场动画。 -->
             <div class="result-animation-layer" id="result-animation-layer" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        <!-- 阶段 04：把目标进制结果按权展开，核对是否等于十进制值。 -->
+        <section class="weight-section verify-section" id="verify-section" aria-labelledby="verify-heading">
+          <div class="subsection-heading">
+            <h3 class="phase-title" id="verify-heading"><span class="phase-number" aria-hidden="true">04</span>按权展开验证</h3>
+            <span class="section-caption">每位数字 × 目标基数的幂，再相加核对十进制值</span>
+          </div>
+          <div class="weight-box" id="verify-box">
+            <p class="weight-placeholder" id="verify-placeholder">完成除基取余后，这里会把目标进制结果按权展开，核对是否等于十进制值。</p>
+            <div id="verify-content" hidden>
+              <div class="weight-equation" id="verify-equation"></div>
+              <div class="weight-products" id="verify-products"></div>
+              <div class="weight-total" id="verify-total"></div>
+              <p class="weight-check" id="verify-check"></p>
+            </div>
           </div>
         </section>
 
@@ -358,15 +525,38 @@
     "use strict";
 
     (() => {
-      // 统一保留元素引用，便于后续接入状态、计算过程与动画。
+      // 基础常量：数字字符、进制名称、输入提示与合法字符规则。
+      const DIGIT_CHARS = "0123456789ABCDEF";
+      const BASE_NAMES = { 2: "二进制", 8: "八进制", 10: "十进制", 16: "十六进制" };
+      const BASE_SUFFIX = { 2: "BIN", 8: "OCT", 10: "DEC", 16: "HEX" };
+      const BASE_PLACEHOLDER = { 2: "例如 1101", 8: "例如 755", 10: "例如 27", 16: "例如 1A" };
+      const DIGIT_RULES = {
+        2: { test: /^[01]+$/, message: "二进制只能输入 0 和 1。" },
+        8: { test: /^[0-7]+$/, message: "八进制只能输入 0-7。" },
+        10: { test: /^[0-9]+$/, message: "十进制只能输入 0-9。" },
+        16: { test: /^[0-9A-F]+$/, message: "十六进制只能输入 0-9 和 A-F。" }
+      };
+      const MAX_VALUE = 99999999;
+      const PLAY_INTERVAL = 900;
+      const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      // 统一保留元素引用，便于状态、计算过程与动画之间协作。
       const elements = {
-        decimalInput: document.getElementById("decimal-input"),
+        numberInput: document.getElementById("number-input"),
+        sourceBaseSelect: document.getElementById("source-base-select"),
         baseSelect: document.getElementById("base-select"),
+        swapButton: document.getElementById("swap-button"),
+        inputSuffix: document.getElementById("input-suffix"),
+        inputError: document.getElementById("input-error"),
         resetButton: document.getElementById("reset-button"),
         nextButton: document.getElementById("next-button"),
         autoplayButton: document.getElementById("autoplay-button"),
+        autoplayIcon: document.getElementById("autoplay-icon"),
+        autoplayLabel: document.getElementById("autoplay-label"),
+        weightButton: document.getElementById("weight-button"),
         demoStatus: document.getElementById("demo-status"),
-        directResultBox: document.getElementById("direct-result-box"),
+        statusText: document.getElementById("status-text"),
+        directSourceValue: document.getElementById("direct-source-value"),
         directDecimalValue: document.getElementById("direct-decimal-value"),
         directBaseValue: document.getElementById("direct-base-value"),
         directResultOutput: document.getElementById("direct-result-output"),
@@ -375,84 +565,758 @@
         stepEmpty: document.getElementById("step-empty"),
         stepCount: document.getElementById("step-count"),
         stepTemplate: document.getElementById("step-item-template"),
+        divisionSection: document.getElementById("division-section"),
+        divisionCaption: document.getElementById("division-caption"),
+        sourceExpandSection: document.getElementById("source-expand-section"),
+        sourceExpandBox: document.getElementById("source-expand-box"),
+        sourceExpandPlaceholder: document.getElementById("source-expand-placeholder"),
+        sourceExpandContent: document.getElementById("source-expand-content"),
+        sourceExpandEquation: document.getElementById("source-expand-equation"),
+        sourceExpandProducts: document.getElementById("source-expand-products"),
+        sourceExpandTotal: document.getElementById("source-expand-total"),
+        sourceExpandCheck: document.getElementById("source-expand-check"),
+        reversalSection: document.getElementById("reversal-section"),
         reverseResultBox: document.getElementById("reverse-result-box"),
+        reverseCaption: document.getElementById("reverse-caption"),
         reverseResultPlaceholder: document.getElementById("reverse-result-placeholder"),
         remainderSequence: document.getElementById("remainder-sequence"),
         reverseResultContent: document.getElementById("reverse-result-content"),
-        resultAnimationLayer: document.getElementById("result-animation-layer")
+        verifySection: document.getElementById("verify-section"),
+        verifyBox: document.getElementById("verify-box"),
+        verifyPlaceholder: document.getElementById("verify-placeholder"),
+        verifyContent: document.getElementById("verify-content"),
+        verifyEquation: document.getElementById("verify-equation"),
+        verifyProducts: document.getElementById("verify-products"),
+        verifyTotal: document.getElementById("verify-total"),
+        verifyCheck: document.getElementById("verify-check"),
+        noDivisionNotice: document.getElementById("no-division-notice"),
+        noDivisionNoticeText: document.getElementById("no-division-notice-text")
       };
 
-      // 载入重置：本轮仅提供空事件函数，不执行计算或修改页面状态。
-      function handleLoadReset() {
-        // TODO：读取数字及进制；校验空值、非负整数和安全整数范围。
-        // TODO：停止播放定时器及动画，清空步骤、余数序列，恢复右侧结果等待态。
-        // TODO：初始化当前被除数、余数数组、步骤索引及完成状态。
-        // TODO：单独处理输入为 0 的情况，避免产生空结果。
-        // TODO：载入成功后调用 renderDirectResult(decimal, base)，直接更新左侧答案。
-        // TODO：同步“待输入／待演示／转换中／已完成”状态及按钮可用性。
+      // 两个按权展开区域共用同一套构建与重置逻辑。
+      const sourceExpandGroup = {
+        box: elements.sourceExpandBox,
+        placeholder: elements.sourceExpandPlaceholder,
+        content: elements.sourceExpandContent,
+        equation: elements.sourceExpandEquation,
+        products: elements.sourceExpandProducts,
+        total: elements.sourceExpandTotal,
+        check: elements.sourceExpandCheck
+      };
+      const verifyGroup = {
+        box: elements.verifyBox,
+        placeholder: elements.verifyPlaceholder,
+        content: elements.verifyContent,
+        equation: elements.verifyEquation,
+        products: elements.verifyProducts,
+        total: elements.verifyTotal,
+        check: elements.verifyCheck
+      };
+
+      // 演示状态：源/目标进制、十进制值、目标数字、除法步骤与播放控制。
+      const state = {
+        loaded: false,
+        sourceBase: 10,
+        targetBase: 2,
+        sourceName: "十进制",
+        targetName: "二进制",
+        sourceText: "",
+        sourceDigits: [],
+        decimal: 0,
+        targetDigits: [],
+        dividend: 0,
+        remainders: [],
+        remainderChips: [],
+        stepCount: 0,
+        totalSteps: 0,
+        finished: false,
+        playing: false,
+        timer: null,
+        sourceTotal: 0,
+        verifyTotal: 0
+      };
+
+      function prefersReducedMotion() {
+        return reduceMotionQuery.matches;
       }
 
-      // 下一步：后续每次只推进一次除基取余。
-      function handleNextStep() {
-        // TODO：检查已载入且尚未完成，再计算商与余数。
-        // TODO：调用 appendStep(step)，保存余数并将商作为下一步被除数。
-        // TODO：当商为 0 时标记完成、停止播放并调用 renderReversedResult(...)。
+      function digitChar(value) {
+        return DIGIT_CHARS.charAt(value);
       }
 
-      // 自动播放：后续复用单步逻辑，并管理播放／暂停状态。
-      function handleAutoPlay() {
-        // TODO：启动或暂停定时器，按设定间隔调用 handleNextStep()。
-        // TODO：防止重复创建定时器；完成、重置或页面退出时清理。
-        // TODO：同步按钮文案、可用状态及必要的无障碍状态。
+      function digitValue(character) {
+        const code = character.charCodeAt(0);
+        return code >= 48 && code <= 57 ? code - 48 : code - 55;
       }
 
-      /**
-       * 左侧结果直出函数占位：载入有效输入后直接呈现最终答案。
-       * @param {number} decimal 原始十进制非负安全整数。
-       * @param {2|8} base 目标进制。
-       */
-      function renderDirectResult(decimal, base) {
-        // TODO：根据 decimal 与 base 计算最终转换结果，包括输入为 0 的情况。
-        // TODO：使用 textContent 填充原十进制数、目标进制与 directResultOutput。
-        // TODO：更新 resultConclusion，例如“十进制 27 对应二进制 11011”。
-        // TODO：此函数只更新左侧直出面板；右侧演示按步骤独立推进。
+      /** 把十进制非负整数转换成目标进制的数字数组（高位在前）。 */
+      function toDigits(value, base) {
+        if (value === 0) return [0];
+        const digits = [];
+        let rest = value;
+        while (rest > 0) {
+          digits.push(rest % base);
+          rest = Math.floor(rest / base);
+        }
+        return digits.reverse();
       }
 
-      /**
-       * 动态追加一行算式的渲染占位。
-       * @param {{ index: number, dividend: number, base: number,
-       *   quotient: number, remainder: number }} step 单步计算数据。
-       */
+      /** 按源进制校验并解析输入，返回 { value, text, digits } 或 { error }。 */
+      function parseNumber(raw, base) {
+        const text = String(raw).trim().toUpperCase();
+        if (text === "") {
+          return { error: "请先输入要转换的数字。" };
+        }
+        if (!DIGIT_RULES[base].test.test(text)) {
+          return { error: DIGIT_RULES[base].message };
+        }
+
+        const normalized = text.replace(/^0+(?=.)/, "");
+        let value = 0;
+        for (const character of normalized) {
+          value = value * base + digitValue(character);
+        }
+
+        if (value > MAX_VALUE) {
+          return { error: `数值需在 0 到 ${MAX_VALUE} 之间，否则步骤会过长。` };
+        }
+
+        return {
+          value,
+          text: normalized,
+          digits: [...normalized].map((character) => digitValue(character))
+        };
+      }
+
+      /** 更新状态徽标的文案与配色。 */
+      function setStatus(kind, text) {
+        elements.demoStatus.dataset.state = kind;
+        elements.statusText.textContent = text;
+      }
+
+      /** 根据源进制切换输入框后缀、占位符和键盘类型。 */
+      function updateInputHints() {
+        const base = Number(elements.sourceBaseSelect.value);
+        elements.inputSuffix.textContent = BASE_SUFFIX[base] || "DEC";
+        elements.numberInput.placeholder = BASE_PLACEHOLDER[base] || "";
+        elements.numberInput.setAttribute("inputmode", base === 16 ? "text" : "numeric");
+      }
+
+      /** 按当前源/目标进制显示或隐藏各阶段，并更新提示文案。 */
+      function applyVisibility() {
+        const sourceBase = Number(elements.sourceBaseSelect.value);
+        const targetBase = Number(elements.baseSelect.value);
+        const sourceVisible = sourceBase !== 10;
+        const divisionVisible = targetBase !== 10;
+
+        elements.sourceExpandSection.hidden = !sourceVisible;
+        elements.divisionSection.hidden = !divisionVisible;
+        elements.reversalSection.hidden = !divisionVisible;
+        elements.verifySection.hidden = !divisionVisible;
+        elements.weightButton.hidden = !sourceVisible && !divisionVisible;
+        elements.noDivisionNotice.hidden = divisionVisible;
+
+        if (!divisionVisible) {
+          if (state.loaded) {
+            elements.noDivisionNoticeText.textContent = sourceBase === 10
+              ? "源进制与目标进制都是十进制，无需转换，结果就是原数。"
+              : `目标进制是十进制：源数按权展开得到的十进制值 ${state.decimal} 就是最终答案，不需要再除基取余。`;
+          } else {
+            elements.noDivisionNoticeText.textContent = sourceBase === 10
+              ? "源进制与目标进制都是十进制，无需转换；载入数字后直接显示结果。"
+              : "目标进制是十进制：源数按权展开得到的十进制值就是最终答案，不需要再除基取余。";
+          }
+        }
+
+        elements.divisionCaption.textContent = sourceBase === 10
+          ? "输入已是十进制，直接从十进制值开始除基取余。"
+          : "从上方按权展开得到的十进制值开始，不断除以目标基数。";
+      }
+
+      /** 根据载入、完成与播放状态同步按钮可用性。 */
+      function updateControls() {
+        const blocked = state.loaded && state.finished;
+        elements.nextButton.disabled = state.playing || blocked;
+        elements.autoplayButton.disabled = blocked;
+        elements.swapButton.disabled = !state.loaded;
+        elements.autoplayButton.setAttribute("aria-pressed", String(state.playing));
+      }
+
+      function stopPlayback() {
+        if (state.timer !== null) {
+          window.clearInterval(state.timer);
+          state.timer = null;
+        }
+        state.playing = false;
+        elements.autoplayIcon.textContent = "▶";
+        elements.autoplayLabel.textContent = "自动播放";
+        elements.autoplayButton.setAttribute("aria-pressed", "false");
+      }
+
+      function startPlayback() {
+        if (state.playing) return;
+        state.playing = true;
+        elements.autoplayIcon.textContent = "⏸";
+        elements.autoplayLabel.textContent = "暂停播放";
+        elements.autoplayButton.setAttribute("aria-pressed", "true");
+        updateControls();
+        state.timer = window.setInterval(() => {
+          if (!state.playing) return;
+          if (!state.loaded || state.finished) {
+            stopPlayback();
+            updateControls();
+            return;
+          }
+          performStep();
+          if (state.finished) {
+            stopPlayback();
+            updateControls();
+          }
+        }, PLAY_INTERVAL);
+      }
+
+      function showError(message) {
+        elements.inputError.textContent = message;
+        elements.numberInput.setAttribute("aria-invalid", "true");
+      }
+
+      function clearError() {
+        elements.inputError.textContent = "";
+        elements.numberInput.removeAttribute("aria-invalid");
+      }
+
+      function resetStepArea() {
+        elements.stepList.textContent = "";
+        elements.stepEmpty.hidden = false;
+        elements.stepCount.textContent = "已展示 0 步";
+      }
+
+      function resetReverseArea() {
+        elements.remainderSequence.textContent = "";
+        elements.remainderSequence.hidden = true;
+        elements.reverseResultPlaceholder.hidden = false;
+        elements.reverseResultContent.textContent = "";
+        elements.reverseResultContent.style.animationDelay = "";
+        elements.reverseResultContent.hidden = true;
+        elements.reverseCaption.textContent = "按计算顺序记录，完成后逆序读出";
+        state.remainderChips = [];
+      }
+
+      function resetExpansion(group) {
+        group.placeholder.hidden = false;
+        group.content.hidden = true;
+        group.equation.textContent = "";
+        group.products.textContent = "";
+        group.total.textContent = "";
+        group.check.textContent = "";
+        group.check.classList.remove("is-pending", "is-warning");
+        group.box.classList.remove("is-verified", "is-highlight");
+      }
+
+      function resetDirectArea() {
+        elements.directSourceValue.textContent = "—";
+        elements.directDecimalValue.textContent = "—";
+        elements.directBaseValue.textContent = "—";
+        elements.directResultOutput.textContent = "—";
+        elements.resultConclusion.textContent = "";
+      }
+
+      /** 输入被修改后作废当前演示，等待重新载入。 */
+      function invalidateDemo() {
+        stopPlayback();
+        state.loaded = false;
+        state.sourceText = "";
+        state.sourceDigits = [];
+        state.decimal = 0;
+        state.targetDigits = [];
+        state.dividend = 0;
+        state.remainders = [];
+        state.remainderChips = [];
+        state.stepCount = 0;
+        state.totalSteps = 0;
+        state.finished = false;
+        state.sourceTotal = 0;
+        state.verifyTotal = 0;
+
+        resetStepArea();
+        resetReverseArea();
+        resetExpansion(sourceExpandGroup);
+        resetExpansion(verifyGroup);
+        resetDirectArea();
+        applyVisibility();
+        setStatus("idle", "待输入");
+        updateControls();
+      }
+
+      /** 载入重置：校验输入，准备一次全新的演示并直出结果。 */
+      function loadNumber() {
+        const sourceBase = Number(elements.sourceBaseSelect.value);
+        const targetBase = Number(elements.baseSelect.value);
+        const parsed = parseNumber(elements.numberInput.value, sourceBase);
+
+        if (parsed.error) {
+          invalidateDemo();
+          showError(parsed.error);
+          setStatus("error", "输入无效");
+          updateControls();
+          return false;
+        }
+
+        clearError();
+        stopPlayback();
+
+        const targetDigits = toDigits(parsed.value, targetBase);
+        state.loaded = true;
+        state.sourceBase = sourceBase;
+        state.targetBase = targetBase;
+        state.sourceName = BASE_NAMES[sourceBase];
+        state.targetName = BASE_NAMES[targetBase];
+        state.sourceText = parsed.text;
+        state.sourceDigits = parsed.digits;
+        state.decimal = parsed.value;
+        state.targetDigits = targetDigits;
+        state.dividend = parsed.value;
+        state.remainders = [];
+        state.remainderChips = [];
+        state.stepCount = 0;
+        state.totalSteps = targetBase === 10 ? 0 : targetDigits.length;
+        state.finished = targetBase === 10;
+        state.sourceTotal = parsed.value;
+        state.verifyTotal = parsed.value;
+
+        resetStepArea();
+        resetReverseArea();
+        resetExpansion(sourceExpandGroup);
+        resetExpansion(verifyGroup);
+        updateInputHints();
+        applyVisibility();
+        renderDirectResult();
+
+        if (sourceBase !== 10) {
+          renderSourceExpansion();
+        }
+
+        if (targetBase !== 10) {
+          prepareRemainderSlots();
+          renderVerifyExpansion();
+          updateStepCount();
+          setStatus("ready", "待演示");
+        } else {
+          setStatus("done", "已完成");
+        }
+
+        updateControls();
+        return true;
+      }
+
+      /** 左侧结果直出：原数、十进制值、目标进制与最终答案。 */
+      function renderDirectResult() {
+        const targetText = state.targetDigits.map(digitChar).join("");
+
+        elements.directSourceValue.textContent = "";
+        elements.directSourceValue.append(document.createTextNode(state.sourceText));
+        const sourceSub = document.createElement("sub");
+        sourceSub.textContent = String(state.sourceBase);
+        elements.directSourceValue.append(sourceSub);
+
+        elements.directDecimalValue.textContent = String(state.decimal);
+        elements.directBaseValue.textContent = `${state.targetName}（${state.targetBase}）`;
+        elements.directResultOutput.textContent = targetText;
+
+        if (state.sourceBase === state.targetBase) {
+          elements.resultConclusion.textContent = `源进制与目标进制相同，结果仍是 ${state.sourceText}。`;
+        } else {
+          elements.resultConclusion.textContent = `${state.sourceName} ${state.sourceText} 转换为${state.targetName}是 ${targetText}；十进制值为 ${state.decimal}。`;
+        }
+      }
+
+      /** 同步“已展示 n / 总数 步”。 */
+      function updateStepCount() {
+        if (!state.loaded) {
+          elements.stepCount.textContent = "已展示 0 步";
+          return;
+        }
+        if (state.totalSteps === 0) {
+          elements.stepCount.textContent = "无需除法步骤";
+          return;
+        }
+        elements.stepCount.textContent = `已展示 ${state.stepCount} / ${state.totalSteps} 步`;
+      }
+
+      /** 追加一行除基取余算式，并高亮当前行。 */
       function appendStep(step) {
-        // TODO：复制 elements.stepTemplate.content，使用 textContent 填充 data-field。
-        // TODO：追加到 elements.stepList，隐藏空状态，更新步骤计数。
-        // TODO：按需滚动到新增步骤，并预留当前步骤高亮入口。
+        const fragment = elements.stepTemplate.content.cloneNode(true);
+        const item = fragment.querySelector(".step-item");
+        item.querySelector('[data-field="index"]').textContent = String(step.index);
+        item.querySelector('[data-field="dividend"]').textContent = String(step.dividend);
+        item.querySelector('[data-field="base"]').textContent = String(step.base);
+        item.querySelector('[data-field="quotient"]').textContent = String(step.quotient);
+        const remainderLabel = item.querySelector('[data-field="remainder"]');
+        remainderLabel.textContent = digitChar(step.remainder);
+        if (step.remainder > 9) {
+          remainderLabel.title = `十进制 ${step.remainder} 对应 ${digitChar(step.remainder)}`;
+        }
+
+        elements.stepList.querySelectorAll(".step-item.is-current").forEach((row) => {
+          row.classList.remove("is-current");
+          row.classList.add("is-done");
+        });
+
+        item.classList.add("is-current");
+        elements.stepList.append(fragment);
+        elements.stepEmpty.hidden = true;
+        elements.stepList.lastElementChild.scrollIntoView({
+          block: "nearest",
+          behavior: prefersReducedMotion() ? "auto" : "smooth"
+        });
       }
 
-      /**
-       * 余数逆序拼接与最终结果渲染占位，仅在计算完成后调用。
-       * @param {number[]} remainders 按计算先后顺序记录的余数。
-       * @param {number} decimal 原始十进制数字。
-       * @param {2|8} base 目标进制。
-       */
-      function renderReversedResult(remainders, decimal, base) {
-        // TODO：复制余数数组后逆序并拼接，保留原始步骤数据顺序。
-        // TODO：向 remainderSequence 填入逆序余数块并显示，隐藏右侧等待态。
-        // TODO：向 reverseResultContent 写入原数、结果和进制下标并显示。
-        // TODO：更新完成状态，调用 animateResult() 播放入场效果。
+      /** 载入后预置余数槽位：先显示问号，随每一步填入实际余数。 */
+      function prepareRemainderSlots() {
+        const sequence = elements.remainderSequence;
+        sequence.textContent = "";
+        state.remainderChips = [];
+
+        for (let index = 0; index < state.totalSteps; index += 1) {
+          const chip = document.createElement("span");
+          chip.className = "remainder-chip is-pending";
+          chip.textContent = "?";
+          chip.title = `第 ${index + 1} 个余数待计算`;
+          sequence.append(chip);
+          state.remainderChips.push(chip);
+        }
+
+        sequence.hidden = false;
+        elements.reverseResultPlaceholder.hidden = true;
+        elements.reverseCaption.textContent = `共 ${state.totalSteps} 个余数，随步骤逐位记录`;
       }
 
-      // 结果动画占位：后续实现余数从下向上读取、移动、拼接与结果入场。
-      function animateResult() {
-        // TODO：使用 resultAnimationLayer 承载动画；完成或重置时清理。
-        // TODO：尊重 prefers-reduced-motion，用户减少动态效果时直接呈现结果。
+      /** 填入一步余数，并同步“已记录 k / n 个余数”的提示。 */
+      function revealRemainderChip(remainder, stepNumber) {
+        const chip = state.remainderChips[stepNumber - 1];
+        if (!chip) return;
+
+        chip.textContent = digitChar(remainder);
+        chip.title = remainder > 9
+          ? `第 ${stepNumber} 步的余数：十进制 ${remainder} 对应 ${digitChar(remainder)}`
+          : `第 ${stepNumber} 步的余数`;
+        chip.classList.remove("is-pending");
+        chip.classList.add("is-revealed");
+
+        elements.reverseCaption.textContent = stepNumber < state.totalSteps
+          ? `已记录 ${stepNumber} / ${state.totalSteps} 个余数（按计算顺序）`
+          : "全部余数已记录，正在逆序…";
       }
 
-      // 三个按钮已绑定各自的空函数，后续直接补充函数体即可。
+      /** 余数逆序拼接结果：余数块 + 最终进制结果。 */
+      function renderReversedResult() {
+        const reversed = [...state.remainders].reverse();
+        elements.remainderSequence.textContent = "";
+        state.remainderChips = [];
+
+        reversed.forEach((remainder, index) => {
+          const chip = document.createElement("span");
+          chip.className = "remainder-chip";
+          chip.textContent = digitChar(remainder);
+          chip.title = `除基第 ${state.remainders.length - index} 步的余数`;
+          chip.style.animationDelay = `${index * 45}ms`;
+          elements.remainderSequence.append(chip);
+        });
+
+        elements.remainderSequence.hidden = false;
+        elements.reverseResultPlaceholder.hidden = true;
+        elements.reverseCaption.textContent = "逆序读取：从下往上，拼成最终结果";
+
+        const converted = reversed.map(digitChar).join("");
+        const output = elements.reverseResultContent;
+        output.textContent = "";
+        output.append(document.createTextNode(converted));
+        const sub = document.createElement("sub");
+        sub.textContent = String(state.targetBase);
+        output.append(sub);
+        output.style.animationDelay = `${reversed.length * 45 + 90}ms`;
+        output.hidden = false;
+
+        elements.reverseResultBox.scrollIntoView({
+          block: "nearest",
+          behavior: prefersReducedMotion() ? "auto" : "smooth"
+        });
+      }
+
+      /** 构建一个按权展开区域，返回逐位相加的十进制总和。 */
+      function buildExpansion(group, digits, base) {
+        const converted = digits.map(digitChar).join("");
+        group.equation.textContent = "";
+
+        const number = document.createElement("span");
+        number.className = "weight-number";
+        number.append(document.createTextNode(converted));
+        const numberSub = document.createElement("sub");
+        numberSub.textContent = String(base);
+        number.append(numberSub);
+        group.equation.append(number);
+
+        const equals = document.createElement("span");
+        equals.className = "weight-operator";
+        equals.textContent = "=";
+        group.equation.append(equals);
+
+        const products = [];
+        let total = 0;
+
+        digits.forEach((digit, index) => {
+          const exponent = digits.length - 1 - index;
+          if (index > 0) {
+            const plus = document.createElement("span");
+            plus.className = "weight-operator";
+            plus.textContent = "+";
+            group.equation.append(plus);
+          }
+
+          const product = digit * Math.pow(base, exponent);
+          total += product;
+          products.push({ value: product, zero: product === 0 });
+
+          const term = document.createElement("span");
+          term.className = "weight-term";
+          if (digit === 0) term.classList.add("is-zero");
+          term.append(document.createTextNode(`${digitChar(digit)}×${base}`));
+          const sup = document.createElement("sup");
+          sup.textContent = String(exponent);
+          term.append(sup);
+          term.style.animationDelay = `${index * 110}ms`;
+          group.equation.append(term);
+        });
+
+        group.products.textContent = "";
+        group.products.append(document.createTextNode("= "));
+        products.forEach((item, index) => {
+          if (index > 0) group.products.append(document.createTextNode(" + "));
+          const span = document.createElement("span");
+          if (item.zero) span.className = "is-zero";
+          span.textContent = String(item.value);
+          group.products.append(span);
+        });
+
+        const termCount = digits.length;
+        group.total.textContent = `= ${total}`;
+        group.products.style.animationDelay = `${termCount * 110 + 120}ms`;
+        group.total.style.animationDelay = `${termCount * 110 + 230}ms`;
+        group.check.style.animationDelay = `${termCount * 110 + 340}ms`;
+
+        return total;
+      }
+
+      /** 阶段 01：源数按权展开为十进制。 */
+      function renderSourceExpansion() {
+        const group = sourceExpandGroup;
+        group.placeholder.hidden = true;
+        group.content.hidden = false;
+
+        const total = buildExpansion(group, state.sourceDigits, state.sourceBase);
+        state.sourceTotal = total;
+
+        group.check.classList.remove("is-pending", "is-warning");
+        if (state.targetBase === 10) {
+          group.check.textContent = `按权展开得到十进制 ${total}，这就是最终结果。`;
+          group.box.classList.add("is-verified");
+        } else {
+          group.check.textContent = `按权展开得到十进制 ${total}，作为除基取余的起点。`;
+          group.box.classList.remove("is-verified");
+        }
+      }
+
+      /** 阶段 04：目标进制结果按权展开，准备与十进制值核对。 */
+      function renderVerifyExpansion() {
+        const group = verifyGroup;
+        group.placeholder.hidden = true;
+        group.content.hidden = false;
+
+        state.verifyTotal = buildExpansion(group, state.targetDigits, state.targetBase);
+        updateVerifyCheck();
+      }
+
+      /** 目标结果展开的结论：未完成时显示待核对，完成后给出 ✓ 或警告。 */
+      function updateVerifyCheck() {
+        const group = verifyGroup;
+        const total = state.verifyTotal;
+        const matches = total === state.decimal;
+        const check = group.check;
+
+        check.classList.remove("is-pending", "is-warning");
+
+        if (state.finished) {
+          check.textContent = matches
+            ? `✓ 逐位相加得到 ${total}，与十进制值 ${state.decimal} 一致，转换正确。`
+            : `逐位相加得到 ${total}，与十进制值 ${state.decimal} 不一致，请检查计算。`;
+          check.classList.toggle("is-warning", !matches);
+          group.box.classList.add("is-verified");
+          return;
+        }
+
+        check.textContent = `逐位展开得到 ${total}；完成除基取余后，这里会核对是否等于十进制值 ${state.decimal}。`;
+        check.classList.add("is-pending");
+        group.box.classList.remove("is-verified");
+      }
+
+      /** 推进一步除基取余：商与余数、追加算式、完成判断。 */
+      function performStep() {
+        if (!state.loaded || state.finished || state.totalSteps === 0) return;
+
+        const dividend = state.dividend;
+        const quotient = Math.floor(dividend / state.targetBase);
+        const remainder = dividend % state.targetBase;
+
+        state.remainders.push(remainder);
+        state.stepCount += 1;
+        state.dividend = quotient;
+
+        appendStep({
+          index: state.stepCount,
+          dividend,
+          base: state.targetBase,
+          quotient,
+          remainder
+        });
+        revealRemainderChip(remainder, state.stepCount);
+        updateStepCount();
+
+        if (quotient === 0) {
+          state.finished = true;
+          stopPlayback();
+          setStatus("done", "已完成");
+          renderReversedResult();
+          updateVerifyCheck();
+          updateControls();
+          return;
+        }
+
+        setStatus("running", "转换中");
+      }
+
+      // 载入重置：读取输入、清空步骤和结果，并重置播放状态。
+      function handleLoadReset() {
+        loadNumber();
+      }
+
+      // 下一步：每次只推进一次除基取余；未载入时先自动载入。
+      function handleNextStep() {
+        if (state.playing) return;
+        if (state.loaded && state.finished) return;
+        if (!state.loaded && !loadNumber()) return;
+        if (state.finished) return;
+        performStep();
+      }
+
+      // 自动播放：复用单步逻辑，并管理播放／暂停状态。
+      function handleAutoPlay() {
+        if (state.playing) {
+          stopPlayback();
+          updateControls();
+          return;
+        }
+        if (state.loaded && state.finished) return;
+        if (!state.loaded && !loadNumber()) return;
+        if (state.finished) return;
+        startPlayback();
+      }
+
+      // 查看按权展开：优先定位到结果验证；目标为十进制时定位到源数展开。
+      function handleShowWeight() {
+        if (!state.loaded && !loadNumber()) return;
+
+        if (state.playing) {
+          stopPlayback();
+          updateControls();
+        }
+
+        let section = elements.noDivisionNotice;
+        let box = null;
+
+        if (state.targetBase !== 10) {
+          section = elements.verifySection;
+          box = elements.verifyBox;
+        } else if (state.sourceBase !== 10) {
+          section = elements.sourceExpandSection;
+          box = elements.sourceExpandBox;
+        }
+
+        section.scrollIntoView({
+          block: "nearest",
+          behavior: prefersReducedMotion() ? "auto" : "smooth"
+        });
+
+        if (box) {
+          box.classList.remove("is-highlight");
+          if (!prefersReducedMotion()) {
+            window.requestAnimationFrame(() => {
+              box.classList.add("is-highlight");
+              window.setTimeout(() => box.classList.remove("is-highlight"), 1100);
+            });
+          }
+        }
+      }
+
+      // 交换源进制与目标进制；已载入时把当前结果作为新输入继续转换。
+      function handleSwap() {
+        const oldSource = elements.sourceBaseSelect.value;
+        const oldTarget = elements.baseSelect.value;
+        const nextInput = state.loaded
+          ? state.targetDigits.map(digitChar).join("")
+          : elements.numberInput.value;
+
+        elements.sourceBaseSelect.value = oldTarget;
+        elements.baseSelect.value = oldSource;
+        updateInputHints();
+
+        if (state.loaded) {
+          elements.numberInput.value = nextInput;
+          loadNumber();
+        } else {
+          applyVisibility();
+        }
+      }
+
+      // 事件绑定：四个按钮、进制切换、交换、输入变化与键盘回车。
       elements.resetButton.addEventListener("click", handleLoadReset);
       elements.nextButton.addEventListener("click", handleNextStep);
       elements.autoplayButton.addEventListener("click", handleAutoPlay);
+      elements.weightButton.addEventListener("click", handleShowWeight);
+      elements.swapButton.addEventListener("click", handleSwap);
+
+      elements.sourceBaseSelect.addEventListener("change", () => {
+        updateInputHints();
+        if (state.loaded) loadNumber();
+        else applyVisibility();
+      });
+
+      elements.baseSelect.addEventListener("change", () => {
+        if (state.loaded) loadNumber();
+        else applyVisibility();
+      });
+
+      elements.numberInput.addEventListener("input", () => {
+        clearError();
+        if (state.loaded) invalidateDemo();
+        else if (elements.demoStatus.dataset.state === "error") setStatus("idle", "待输入");
+      });
+
+      elements.numberInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          handleLoadReset();
+        }
+      });
+
+      window.addEventListener("pagehide", stopPlayback);
+
+      // 初始状态：源进制十进制、目标二进制，等待输入。
+      updateInputHints();
+      applyVisibility();
+      updateControls();
     })();
   </script>
 </body>
 </html>
+
+
