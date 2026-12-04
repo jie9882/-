@@ -205,7 +205,7 @@
     /* 阶段 01 位于卡片顶部，无需再画分隔线。 */
     .source-expand-section { margin-top: 0; padding-top: 0; border-top: 0; }
     /* 阶段 02 与上方内容分隔；若阶段 01 隐藏，则贴齐卡片顶部。 */
-    .division-section { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--border); }
+    .division-section { height: 420px; margin-top: 22px; padding-top: 22px; overflow-y: auto; overflow-x: hidden; border-top: 1px solid var(--border); }
     .source-expand-section[hidden] + .notice-box + .division-section { margin-top: 0; padding-top: 0; border-top: 0; }
     /* 目标进制为十进制时的提示条。 */
     .notice-box { display: flex; align-items: flex-start; gap: 10px; margin-top: 22px; padding: 16px 18px; border: 1px dashed #cfe0d8; border-radius: 12px; background: #f6fbf8; color: #357564; font-size: 13px; }
