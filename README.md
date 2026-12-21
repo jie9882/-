@@ -1,5 +1,9 @@
 # 计算机导论课程大作业
 
+**GitHub 仓库：** [jie9882/-](https://github.com/jie9882/-)
+
+**完整提交历史：** [查看 main 分支的 Git 提交记录](https://github.com/jie9882/-/commits/main/)
+
 ## 一、项目简介
 
 本项目为进位制转换步骤演示器，使用原生 HTML、CSS 和 JavaScript 实现常见进位制之间的转换与过程展示，帮助学习者理解按权展开和除基取余等方法。
@@ -55,3 +59,37 @@
 - `index.html`：单文件应用，包含页面结构、样式与交互逻辑。
 - `README.md`：项目介绍、安装运行指南与功能说明。
 - `.vscode/launch.json`：Visual Studio Code 调试启动配置（可选）。
+
+## 六、Git 协作记录
+
+项目通过 Git 和 GitHub 保存版本与汇总成员修改。以下为关键提交记录，依据本地 Git 历史及已获取的 `origin/main` 记录整理；日期和作者名称沿用 Git 记录，点击提交编号可查看具体改动。表格为节选，全部记录见上方“完整提交历史”。
+
+| 日期 | 提交作者 | 提交编号 | 协作内容 |
+| ---- | -------- | -------- | -------- |
+| 2026-12-03 | 廖洁 | [05a7291](https://github.com/jie9882/-/commit/05a7291) | 初始化仓库，创建 README。 |
+| 2026-12-03 | 廖洁 | [81e2459](https://github.com/jie9882/-/commit/81e2459) | 补充项目介绍及团队分工。 |
+| 2026-12-03 | 廖洁 | [3fb9fac](https://github.com/jie9882/-/commit/3fb9fac) | 更新 README 中的成员信息。 |
+| 2026-12-03 | yyy4121 | [2bfd87e](https://github.com/jie9882/-/commit/2bfd87e) | 参与 README 内容维护。 |
+| 2026-12-03 | abdldbs | [d5e78c0](https://github.com/jie9882/-/commit/d5e78c0) | 参与 README 内容维护。 |
+| 2026-12-03 | xy33-elerberry | [f16acaa](https://github.com/jie9882/-/commit/f16acaa) | 参与 README 内容维护。 |
+| 2026-12-03 | 廖洁 | [edae588](https://github.com/jie9882/-/commit/edae588) | 添加页面源文件 `index.html`。 |
+| 2026-12-03 | abdldbs | [7087bc2](https://github.com/jie9882/-/commit/7087bc2) | 上传更新后的 README。 |
+| 2026-12-03 | M-Cloud-L | [bbb9890](https://github.com/jie9882/-/commit/bbb9890) | 更新 README 中的成员信息。 |
+| 2026-12-04 | 廖洁 | [0fb3512](https://github.com/jie9882/-/commit/0fb3512) | 合并 `master` 分支，汇总页面和文档修改。 |
+| 2026-12-04 | M-Cloud-L | [53df6ea](https://github.com/jie9882/-/commit/53df6ea) | 上传更新后的 `index.html` 页面。 |
+| 2026-12-04 | 廖洁 | [2e63fe6](https://github.com/jie9882/-/commit/2e63fe6) | 更新页面展示区、项目指南及 VS Code 配置。 |
+| 2026-12-04 | Li-spce886 | [4ae8966](https://github.com/jie9882/-/commit/4ae8966) | 更新 README 中的成员信息。 |
+| 2026-12-21 | 廖洁 | [39ba142](https://github.com/jie9882/-/commit/39ba142) | 上传项目相关文件。 |
+| 2026-12-21 | 廖洁 | [e4ba4dd](https://github.com/jie9882/-/commit/e4ba4dd) | 上传项目需求与设计 PDF 文档。 |
+| 2026-12-21 | 廖洁 | [42a3ea9](https://github.com/jie9882/-/commit/42a3ea9) | 补充 GitHub 仓库链接与关键协作记录，整理提交作者显示名称。 |
+
+上述记录体现了多人提交、文档共同维护及分支合并过程；成员的职责分工详见“四、小组成员”。后续可在项目目录执行以下命令查看协作历史，并据此补充本表：
+
+```bash
+git log --all --graph --oneline --decorate
+git log --all --date=short --format="%h | %ad | %an | %s"
+```
+
+## 七、运行截图
+
+![image-20261221172924973](C:\Users\17644\AppData\Roaming\Typora\typora-user-images\image-20261221172924973.png)
