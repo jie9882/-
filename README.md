@@ -82,6 +82,7 @@
 | 2026-12-21 | 廖洁 | [39ba142](https://github.com/jie9882/-/commit/39ba142) | 上传项目相关文件。 |
 | 2026-12-21 | 廖洁 | [e4ba4dd](https://github.com/jie9882/-/commit/e4ba4dd) | 上传项目需求与设计 PDF 文档。 |
 | 2026-12-21 | 廖洁 | [42a3ea9](https://github.com/jie9882/-/commit/42a3ea9) | 补充 GitHub 仓库链接与关键协作记录，整理提交作者显示名称。 |
+| 2026-12-21 | 廖洁 | [87031c2](https://github.com/jie9882/-/commit/87031c2) | 将 README 更新与 GitHub 最新 main 分支合并。 |
 
 上述记录体现了多人提交、文档共同维护及分支合并过程；成员的职责分工详见“四、小组成员”。后续可在项目目录执行以下命令查看协作历史，并据此补充本表：
 
