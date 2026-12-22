@@ -74,9 +74,9 @@
 | 2026-12-03 | xy33-elerberry | [f16acaa](https://github.com/jie9882/-/commit/f16acaa) | 参与 README 内容维护。 |
 | 2026-12-03 | 廖洁 | [edae588](https://github.com/jie9882/-/commit/edae588) | 添加页面源文件 `index.html`。 |
 | 2026-12-03 | abdldbs | [7087bc2](https://github.com/jie9882/-/commit/7087bc2) | 上传更新后的 README。 |
-| 2026-12-03 | M-Cloud-L | [bbb9890](https://github.com/jie9882/-/commit/bbb9890) | 更新 README 中的成员信息。 |
+| 2026-12-03 | 孟戈琳 | [bbb9890](https://github.com/jie9882/-/commit/bbb9890) | 更新 README 中的成员信息。 |
 | 2026-12-04 | 廖洁 | [0fb3512](https://github.com/jie9882/-/commit/0fb3512) | 合并 `master` 分支，汇总页面和文档修改。 |
-| 2026-12-04 | M-Cloud-L | [53df6ea](https://github.com/jie9882/-/commit/53df6ea) | 上传更新后的 `index.html` 页面。 |
+| 2026-12-04 | 孟戈琳 | [53df6ea](https://github.com/jie9882/-/commit/53df6ea) | 上传更新后的 `index.html` 页面。 |
 | 2026-12-04 | 廖洁 | [2e63fe6](https://github.com/jie9882/-/commit/2e63fe6) | 更新页面展示区、项目指南及 VS Code 配置。 |
 | 2026-12-04 | Li-spce886 | [4ae8966](https://github.com/jie9882/-/commit/4ae8966) | 更新 README 中的成员信息。 |
 | 2026-12-21 | 廖洁 | [39ba142](https://github.com/jie9882/-/commit/39ba142) | 上传项目相关文件。 |
